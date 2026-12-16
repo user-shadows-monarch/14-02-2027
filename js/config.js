@@ -60,7 +60,10 @@ window.GIFT = {
     time: "day",
     title: "Our street",
     hearts: true,
-    avatar: {},   // optional colours, e.g. { jacket: [0.2, 0.24, 0.46], scarf: [0.93, 0.3, 0.5] }
+    /* The character. file: a .glb with a skeleton (the included girl was made by tools/make-avatar.js).
+       You can swap in your own (for example a Ready Player Me or Mixamo avatar) by putting it in assets/avatar/ and changing file.
+       tints: recolour parts by material name, e.g. { hair: [0.1, 0.07, 0.05], top: [0.9, 0.3, 0.45], pants: [0.2, 0.25, 0.36] } */
+    avatar: { file: "assets/avatar/girl.glb", tints: {}, height: 1.68 },
     hintTouch: "Joystick to walk · drag to look around",
     hintDesktop: "WASD or arrows to walk · drag to look · wheel to zoom · Shift to run",
     finalMessage: "You found every memory we made. Wherever you are, I'm walking beside you. I love you ♥"

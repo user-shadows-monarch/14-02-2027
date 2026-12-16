@@ -149,6 +149,11 @@
     W.avParts = {}; const av = buildAvatar(W.C.world && W.C.world.avatar);
     Object.keys(av).forEach(k => { W.avParts[k] = uploadChunks(gl, av[k].chunks())[0]; });
     W.heartGeo = uploadChunks(gl, heartMesh().chunks())[0];
+    setText('Dressing up…');
+    try {
+      const ac = (W.C.world && W.C.world.avatar) || {};
+      W.actor = await window.Avatar.load(ac.file || 'assets/avatar/girl.glb', gl, { tints: ac.tints, height: ac.height });
+    } catch (e) { console.warn('[world] character file not loaded, using the simple avatar:', e); W.actor = null; }
     W.clouds = []; for (let i = 0; i < 14; i++) W.clouds.push({ az: i / 14 * TAU + (i % 3) * 0.3, el: 0.14 + (i * 0.37 % 0.45), w: 90 + (i * 53 % 80), sp: 0.004 + (i % 4) * 0.0015 });
     await tick();
   }
@@ -191,19 +196,20 @@
     if (W.paused) { jx = 0; jy = 0; }
     const mag = Math.hypot(jx, jy);
     if (mag > 1) { jx /= mag; jy /= mag; }
-    const m = Math.min(1, mag);
-    const run = k.shift ? 1.7 : 1;
-    let target = 0;
+    let m = Math.min(1, mag);
+    if (m > 0.06 && !W.stick.x && !W.stick.y) m = k.shift ? 1 : 0.5;          // keyboard: walk, Shift = run
+    let target = 0, dxn = 0, dzn = 0;
     if (m > 0.06) {
       const fx = Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), rx = Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
-      let dx = fx * jy + rx * jx, dz = fz * jy + rz * jx; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-      target = 3.4 * m * run;
-      a.th += angDiff(a.th, Math.atan2(dx, -dz)) * (1 - Math.exp(-dt * 13));
-      a.speed += (target - a.speed) * (1 - Math.exp(-dt * 10));
+      let dx = fx * jy + rx * jx, dz = fz * jy + rz * jx; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; dxn = dx; dzn = dz;
+      target = m < 0.55 ? lerp(0.2, 1.7, m / 0.55) : lerp(1.7, 3.9, (m - 0.55) / 0.45);
+      a.th += angDiff(a.th, Math.atan2(dx, -dz)) * (1 - Math.exp(-dt * 9));
+      a.speed += (target - a.speed) * (1 - Math.exp(-dt * 7));
       const np = { x: a.x + dx * a.speed * dt, z: a.z + dz * a.speed * dt };
-      resolve(np); a.x = np.x; a.z = np.z;
-    } else a.speed += (0 - a.speed) * (1 - Math.exp(-dt * 12));
+      resolve(np); a.x = np.x; a.z = np.z; a.dx = dx; a.dz = dz;
+    } else a.speed += (0 - a.speed) * (1 - Math.exp(-dt * 9));
     a.phase += a.speed * dt * 2.4;
+    if (W.actor) W.actor.update(dt, a.speed, (a.dx || 0) * a.speed, (a.dz || 0) * a.speed, a.th);
 
     // hearts
     W.hearts.forEach(h => {
@@ -283,7 +289,8 @@
     gl.uniform3fv(p.u.u_fogCol, T.fog); gl.uniform3fv(p.u.u_cam, eye); gl.uniform2f(p.u.u_fog, T.fogN, T.fogF);
     gl.uniformMatrix4fv(p.u.u_model, false, I);
     W.chunks.forEach(c => drawChunk(gl, p, c));
-    const headM = drawAvatar(gl, p, false, now);
+    const act = W.actor, avModel = act ? M4.mul(M4.trans(a.x, act.groundY, a.z), M4.mul(M4.rotY(Math.PI - a.th), M4.scale(act.scale, act.scale, act.scale))) : null;
+    const headM = act ? null : drawAvatar(gl, p, false, now);
     // memory hearts
     W.hearts.forEach(h => {
       const sc = W.collected[h.i] ? h.pop : 1; if (sc <= 0.01) return;
@@ -291,6 +298,10 @@
       gl.uniformMatrix4fv(p.u.u_model, false, m); drawChunk(gl, p, W.heartGeo);
     });
 
+    if (act) {
+      act.draw(gl, avModel, { vp, sun: W.sunV, sunCol: T.sunCol, sky: T.sky, gnd: T.gnd, fogCol: T.fog, cam: eye, fog: [T.fogN, T.fogF] });
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);   // state the later passes expect
+    } else {
     // face decal on the avatar's head
     p = P.tex; useProg(gl, p, ['a_pos', 'a_uv']);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -299,13 +310,15 @@
     gl.bindBuffer(gl.ARRAY_BUFFER, W.decalBuf); gl.vertexAttribPointer(p.a.a_pos, 3, gl.FLOAT, false, 20, 0); gl.vertexAttribPointer(p.a.a_uv, 2, gl.FLOAT, false, 20, 12);
     gl.bindTexture(gl.TEXTURE_2D, W.tx.face); gl.depthMask(false); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
+    }
+
     // planar shadows (stencil so overlaps don't double-darken)
     p = P.sh; useProg(gl, p, ['a_pos']);
     gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
     gl.uniformMatrix4fv(p.u.u_vp, false, vp); gl.uniform3fv(p.u.u_sun, W.sunV); gl.uniform4f(p.u.u_col, 0.04, 0.03, 0.10, T.shadow); gl.uniform3fv(p.u.u_cam, eye); gl.uniform2f(p.u.u_fog, T.fogN, T.fogF);
     gl.uniformMatrix4fv(p.u.u_model, false, I);
     W.casChunks.forEach(c => { gl.bindBuffer(gl.ARRAY_BUFFER, c.pos); gl.vertexAttribPointer(p.a.a_pos, 3, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, c.count); });
-    drawAvatar(gl, p, true, now);
+    if (act) act.drawShadow(gl, p, avModel); else drawAvatar(gl, p, true, now);
     gl.disable(gl.STENCIL_TEST);
 
     // glows: lamps, hearts, particles

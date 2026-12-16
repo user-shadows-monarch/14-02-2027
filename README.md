@@ -82,6 +82,20 @@ memory (title, date, quote, photo). Find all six for a final message.
 - It is a stylized recreation made from reference photos, not the photos themselves.
   The street name and house number are not shown anywhere on the page.
 
+### The character (a girl with a full skeleton)
+
+The avatar is a rigged female character loaded from `assets/avatar/girl.glb`: a full human skeleton (spine, neck, head, eyes,
+clavicles, arms, hands with all 30 finger joints, legs, toes), smooth skinning, a painted face (eyes, brows, lips), long hair that
+sways with physics, a sweater, jeans, sneakers and a scarf, with idle / walk / run animations that blend by speed.
+
+- Recolour it without touching the file: `world.avatar.tints` in `js/config.js`, for example
+  `{ hair: [0.1, 0.07, 0.05], top: [0.9, 0.3, 0.45], pants: [0.2, 0.25, 0.36], scarf: [0.9, 0.28, 0.46] }`.
+- Rebuild or tweak the character: `node tools/make-avatar.js` (needs only Node.js), then reload.
+- Use a different, more photorealistic avatar: make one from a selfie on readyplayer.me (download as .glb), put it in
+  `assets/avatar/` and set `world.avatar.file` to its path. Any standard skinned .glb with a humanoid skeleton works.
+  If the file has no animations, the legs and arms are swung procedurally.
+- If the file cannot be loaded, the simple built-in avatar is used instead.
+
 ## 3. Preview on your computer
 
 Browsers block some features on `file://`, so use a tiny local server:
