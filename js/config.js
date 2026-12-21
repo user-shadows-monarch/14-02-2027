@@ -106,7 +106,7 @@ window.GIFT = {
       t: 0.00, title: "Berlin, Germany", date: "14.02.2025",
       quote: "Everything started here… In a city full of dreams, I met my favorite person.",
       photo: "assets/photos/00.jpg", audio: "assets/audio/00.mp3", video: "",
-      chatImage: "assets/chats/photo_58548456024226985316_y.jpg"
+      chat: "assets/chats/photo_58548456024226985316_y.jpg"
     },
     {
       t: 0.14, title: "Our first real conversation", date: "20.02.2025",
